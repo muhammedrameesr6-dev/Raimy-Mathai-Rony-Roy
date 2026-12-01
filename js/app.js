@@ -1,0 +1,861 @@
+(function () {
+  const RSVP_WHATSAPP_NUMBER = '';
+
+  const WISH_BATCHES = [
+    [
+      'Wishing the newlyweds the strength to face every challenge hand in hand.',
+      'May you build a warm home filled with laughter and joy.',
+      'May married life be the most wonderful journey the two of you ever take.',
+      'Wishing you happiness together until your hair turns grey, side by side for life.',
+      'May happiness be present in every moment you share together.'
+    ],
+    [
+      'Wishing Raimy and Rony a lifetime of love, understanding, and endless blessings.',
+      'May today mark the beginning of your happiest chapter together.',
+      'Sending heartfelt congratulations and warm wishes for a joyful marriage.',
+      'May your bond grow deeper and sweeter with every passing year.',
+      'Wishing you both a future overflowing with peace, love, and cherished memories.'
+    ],
+    [
+      'Congratulations on finding your forever in each other. God bless your union!',
+      'May your love story continue to inspire everyone around you.',
+      'Wishing you countless sunrises filled with gratitude, laughter, and love.',
+      'Here’s to a beautiful wedding day and an even more beautiful life together.',
+      'May every day bring you new reasons to smile together.'
+    ]
+  ];
+
+  const envelopeEl = document.getElementById('invite-envelope');
+  const openBtn = document.getElementById('open-invite-btn');
+  const waxSealEl = document.getElementById('wax-seal');
+  const sealFxEl = document.getElementById('seal-fx');
+  const coverGuestNameEl = document.getElementById('cover-guest-name');
+
+  // --- Dynamic Guest Name Personalization (?to=Guest+Name) ---
+  (function applyGuestPersonalization() {
+    if (!coverGuestNameEl) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const guestName = (params.get('to') || '').trim();
+      if (guestName) {
+        coverGuestNameEl.textContent = guestName;
+        coverGuestNameEl.classList.remove('hidden');
+      } else {
+        coverGuestNameEl.textContent = '';
+        coverGuestNameEl.classList.add('hidden');
+      }
+    } catch (_) {}
+  })();
+
+  const addToCalLink = document.getElementById('add-to-calendar-link');
+
+  const rsvpForm = document.getElementById('rsvp-form');
+  const rsvpNameInput = document.getElementById('rsvp-name');
+  const rsvpOptYes = document.getElementById('rsvp-opt-yes');
+  const rsvpOptNo = document.getElementById('rsvp-opt-no');
+  const rsvpGuestsWrap = document.getElementById('rsvp-guests-wrap');
+  const rsvpMessageInput = document.getElementById('rsvp-message');
+  const rsvpSubmitBtn = document.getElementById('rsvp-submit-btn');
+  const guestsDecBtn = document.getElementById('guests-dec-btn');
+  const guestsIncBtn = document.getElementById('guests-inc-btn');
+  const guestsCountVal = document.getElementById('guests-count-val');
+
+  const aiWishBtn = document.getElementById('ai-wish-btn');
+  const wishesModal = document.getElementById('wishes-modal');
+  const wishesCloseX = document.getElementById('wishes-close-x');
+  const wishesCloseBtn = document.getElementById('wishes-close-btn');
+  const wishesRegenBtn = document.getElementById('wishes-regenerate-btn');
+  const suggestedWishesList = document.getElementById('suggested-wishes-list');
+
+  const toasterEl = document.getElementById('toaster');
+
+  let attendingChoice = null;
+  let guestCount = 1;
+  let currentWishBatch = 0;
+
+  function showToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'bg-white text-gray-900 px-4 py-2.5 rounded-xl shadow-lg border border-gray-100 text-sm font-medium flex items-center gap-2 transition-all duration-300';
+    toast.style.pointerEvents = 'auto';
+    toast.innerHTML = '<span style="color:#10b981;">✓</span><span></span>';
+    toast.querySelector('span:last-child').textContent = message;
+    toasterEl.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(-8px)';
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+  // --- Envelope Opening Transition ---
+  function finishOpenImmediate() {
+    if (envelopeEl) {
+      envelopeEl.style.display = 'none';
+    }
+    document.body.style.overflow = '';
+  }
+
+  function playOpenAnimation() {
+    if (!envelopeEl) return;
+    if (openBtn) openBtn.setAttribute('aria-busy', 'true');
+
+    // Expanding ring effect from seal
+    if (sealFxEl) {
+      const ring = document.createElement('div');
+      ring.style.cssText = 'position:absolute;left:0;top:0;width:56px;height:56px;border-radius:9999px;border:2px solid #ffdfaf;animation:seal-ring 0.7s ease-out forwards;';
+      sealFxEl.appendChild(ring);
+
+      // Particle burst
+      const colors = ['#ffdfaf', '#ffefd6', '#c39a5e', '#1b4a86'];
+      for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12;
+        const dist = 45 + (i % 3) * 18;
+        const dx = Math.round(Math.cos(angle) * dist) + 'px';
+        const dy = Math.round(Math.sin(angle) * dist) + 'px';
+        const p = document.createElement('div');
+        p.style.cssText =
+          'position:absolute;left:0;top:0;width:8px;height:8px;border-radius:9999px;' +
+          'background:' + colors[i % colors.length] + ';' +
+          '--dx:' + dx + ';--dy:' + dy + ';--rot-start:15deg;--rot-end:180deg;' +
+          'animation:particle-burst 0.7s ease-out forwards;';
+        sealFxEl.appendChild(p);
+      }
+    }
+
+    if (waxSealEl) {
+      waxSealEl.style.animation = 'seal-break 0.55s ease-out forwards';
+    }
+
+    setTimeout(() => {
+      envelopeEl.style.animation = 'envelope-away 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+      envelopeEl.style.pointerEvents = 'none';
+      document.body.style.overflow = '';
+    }, 280);
+
+    setTimeout(() => {
+      envelopeEl.style.display = 'none';
+      if (typeof armAndScheduleAutoScroll === 'function') {
+        armAndScheduleAutoScroll(450);
+      }
+    }, 1150);
+  }
+
+  if (new URLSearchParams(window.location.search).get('open') === '1') {
+    finishOpenImmediate();
+  } else {
+    document.body.style.overflow = 'hidden';
+  }
+
+  if (openBtn) {
+    openBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('open', '1');
+        window.history.replaceState({}, '', url.toString());
+      } catch (_) {}
+      playOpenAnimation();
+      if (typeof startBackgroundMusic === 'function') {
+        startBackgroundMusic();
+      }
+    });
+  }
+
+  // --- Add to Calendar ---
+  if (addToCalLink) {
+    addToCalLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      const icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Raimy & Rony Wedding//EN',
+        'BEGIN:VEVENT',
+        'UID:raimy-rony-wedding-20270125@chungdoi-clone',
+        'DTSTAMP:20261201T100000Z',
+        'DTSTART:20270125T053000Z',
+        'DTEND:20270125T083000Z',
+        'SUMMARY:Wedding of Raimy Mathai & Rony Roy',
+        'LOCATION:Old Syrian Church, Chengannur, Kerala',
+        'DESCRIPTION:Wedding of Raimy Mathai & Rony Roy at 11:00 AM at Old Syrian Church\\, Chengannur\\, solemnized by H.G. Abraham Mar Epiphanios Metropolitan. Reception at St. Ignatius Cathedral Church Auditorium\\, New Street\\, Chengannur (12:45 PM onwards).',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsLines], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'raimy-rony-wedding.ics';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Calendar invite downloaded!');
+    });
+  }
+
+  // --- Unified RSVP & Blessings ---
+  function styleRadioOption(labelEl, active, tone) {
+    if (!labelEl) return;
+    if (active && tone === 'yes') {
+      labelEl.style.borderColor = '#6ee7b7';
+      labelEl.style.backgroundColor = 'rgba(16, 185, 129, 0.22)';
+      labelEl.style.color = '#ecfdf5';
+    } else if (active && tone === 'no') {
+      labelEl.style.borderColor = '#fda4af';
+      labelEl.style.backgroundColor = 'rgba(244, 63, 94, 0.22)';
+      labelEl.style.color = '#fff1f2';
+    } else {
+      labelEl.style.borderColor = 'rgba(255, 223, 175, 0.45)';
+      labelEl.style.backgroundColor = 'rgba(15, 47, 87, 0.45)';
+      labelEl.style.color = '#ffefd6';
+    }
+  }
+
+  function updateRsvpChoice(choice) {
+    attendingChoice = choice;
+    styleRadioOption(rsvpOptYes, choice === 'yes', 'yes');
+    styleRadioOption(rsvpOptNo, choice === 'no', 'no');
+
+    if (rsvpGuestsWrap) {
+      if (choice === 'yes') {
+        rsvpGuestsWrap.classList.remove('hidden');
+      } else {
+        rsvpGuestsWrap.classList.add('hidden');
+      }
+    }
+  }
+
+  function updateGuestCounter(delta) {
+    guestCount = Math.max(1, Math.min(20, guestCount + delta));
+    if (guestsCountVal) guestsCountVal.textContent = String(guestCount);
+    if (guestsDecBtn) guestsDecBtn.disabled = guestCount <= 1;
+    if (guestsIncBtn) guestsIncBtn.disabled = guestCount >= 20;
+  }
+
+  if (rsvpOptYes && rsvpOptYes.querySelector('input')) {
+    rsvpOptYes.querySelector('input').addEventListener('change', function () {
+      updateRsvpChoice('yes');
+    });
+  }
+  if (rsvpOptNo && rsvpOptNo.querySelector('input')) {
+    rsvpOptNo.querySelector('input').addEventListener('change', function () {
+      updateRsvpChoice('no');
+    });
+  }
+  if (guestsDecBtn) {
+    guestsDecBtn.addEventListener('click', function () {
+      updateGuestCounter(-1);
+    });
+  }
+  if (guestsIncBtn) {
+    guestsIncBtn.addEventListener('click', function () {
+      updateGuestCounter(1);
+    });
+  }
+
+  const rsvpWaBanner = document.getElementById('rsvp-wa-banner');
+  const rsvpWaLink = document.getElementById('rsvp-wa-link');
+
+  function buildRsvpWhatsAppUrl(name, choice, count, message) {
+    const lines = [
+      'Wedding RSVP & Wishes - Raimy Mathai & Rony Roy',
+      '',
+      'Name: ' + name
+    ];
+    if (choice === 'yes') {
+      lines.push('Attendance: Attending (' + count + (count === 1 ? ' Guest)' : ' Guests)'));
+    } else if (choice === 'no') {
+      lines.push("Attendance: Can't Make It");
+    }
+    if (message) {
+      lines.push('Wishes: ' + message);
+    }
+    return 'https://wa.me/' + RSVP_WHATSAPP_NUMBER + '?text=' + encodeURIComponent(lines.join('\n'));
+  }
+
+  if (rsvpForm) {
+    rsvpForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = rsvpNameInput ? rsvpNameInput.value.trim() : '';
+      const message = rsvpMessageInput ? rsvpMessageInput.value.trim() : '';
+      if (!name) return;
+
+      if (!attendingChoice && !message) {
+        showToast('Please select attendance or enter your wishes.');
+        return;
+      }
+
+      const waUrl = buildRsvpWhatsAppUrl(name, attendingChoice, guestCount, message);
+
+      if (rsvpWaLink) {
+        rsvpWaLink.href = waUrl;
+      }
+      if (rsvpWaBanner) {
+        rsvpWaBanner.classList.remove('hidden');
+      }
+      try {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      } catch (_) {}
+
+      showToast('Opening WhatsApp to send your RSVP & wishes!');
+
+      rsvpForm.reset();
+      attendingChoice = null;
+      guestCount = 1;
+      if (guestsCountVal) guestsCountVal.textContent = '1';
+      styleRadioOption(rsvpOptYes, false, 'yes');
+      styleRadioOption(rsvpOptNo, false, 'no');
+      if (rsvpGuestsWrap) rsvpGuestsWrap.classList.add('hidden');
+    });
+  }
+
+  function renderSuggestedWishes() {
+    const list = WISH_BATCHES[currentWishBatch % WISH_BATCHES.length];
+    suggestedWishesList.innerHTML = '';
+    list.forEach((text) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'w-full text-left p-4 border border-gray-200 rounded-lg hover:border-pink-500 hover:bg-pink-50 transition-all';
+      const p = document.createElement('p');
+      p.className = 'text-gray-800';
+      p.textContent = text;
+      btn.appendChild(p);
+      btn.addEventListener('click', function () {
+        if (rsvpMessageInput) rsvpMessageInput.value = text;
+        closeWishesModal();
+      });
+      suggestedWishesList.appendChild(btn);
+    });
+  }
+
+  function openWishesModal() {
+    renderSuggestedWishes();
+    wishesModal.classList.remove('hidden');
+    wishesModal.classList.add('flex');
+  }
+
+  function closeWishesModal() {
+    wishesModal.classList.add('hidden');
+    wishesModal.classList.remove('flex');
+  }
+
+  aiWishBtn.addEventListener('click', openWishesModal);
+  wishesCloseX.addEventListener('click', closeWishesModal);
+  wishesCloseBtn.addEventListener('click', closeWishesModal);
+  wishesRegenBtn.addEventListener('click', function () {
+    currentWishBatch = (currentWishBatch + 1) % WISH_BATCHES.length;
+    renderSuggestedWishes();
+  });
+  wishesModal.addEventListener('click', function (e) {
+    if (e.target === wishesModal) closeWishesModal();
+  });
+
+  // --- Live Wedding Countdown (Jan 25, 2027 11:00 AM IST) ---
+  const cdDaysEl = document.getElementById('cd-days');
+  const cdHoursEl = document.getElementById('cd-hours');
+  const cdMinutesEl = document.getElementById('cd-minutes');
+  const cdSecondsEl = document.getElementById('cd-seconds');
+  const cdSubtitleEl = document.getElementById('countdown-subtitle');
+  const weddingTargetMs = new Date('2027-01-25T11:00:00+05:30').getTime();
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function updateCountdown() {
+    if (!cdDaysEl || !cdHoursEl || !cdMinutesEl || !cdSecondsEl) return;
+    const diff = weddingTargetMs - Date.now();
+    if (diff <= 0) {
+      cdDaysEl.textContent = '00';
+      cdHoursEl.textContent = '00';
+      cdMinutesEl.textContent = '00';
+      cdSecondsEl.textContent = '00';
+      if (cdSubtitleEl) {
+        cdSubtitleEl.innerHTML = '<span dir="auto">Today is our wedding day!</span>';
+      }
+      return;
+    }
+    const totalSeconds = Math.floor(diff / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    cdDaysEl.textContent = pad2(days);
+    cdHoursEl.textContent = pad2(hours);
+    cdMinutesEl.textContent = pad2(minutes);
+    cdSecondsEl.textContent = pad2(seconds);
+  }
+
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+
+  // --- Moments of Love 3-Photo Auto Carousel (Scroll-Triggered) ---
+  const momentsSection = document.getElementById('moments-section');
+  const momentCards = Array.from(document.querySelectorAll('.moments-card'));
+  const momentDots = Array.from(document.querySelectorAll('.moments-dot'));
+  const momentsPrevBtn = document.getElementById('moments-prev-btn');
+  const momentsNextBtn = document.getElementById('moments-next-btn');
+
+  if (momentsSection && momentCards.length === 3) {
+    let activeMoment = 0;
+    let autoPlayTimer = null;
+    let firstTriggerDone = false;
+
+    function applyMomentState(index) {
+      activeMoment = ((index % 3) + 3) % 3;
+      const leftIdx = (activeMoment + 2) % 3;
+      const rightIdx = (activeMoment + 1) % 3;
+
+      momentCards.forEach((card, i) => {
+        card.classList.remove('is-center', 'is-left', 'is-right');
+        if (i === activeMoment) card.classList.add('is-center');
+        else if (i === leftIdx) card.classList.add('is-left');
+        else if (i === rightIdx) card.classList.add('is-right');
+      });
+
+      momentDots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === activeMoment);
+      });
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      autoPlayTimer = setInterval(() => {
+        applyMomentState(activeMoment + 1);
+      }, 2600);
+    }
+
+    function stopAutoPlay() {
+      if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+      }
+    }
+
+    function goToMoment(index) {
+      applyMomentState(index);
+      startAutoPlay();
+    }
+
+    if (momentsPrevBtn) {
+      momentsPrevBtn.addEventListener('click', () => goToMoment(activeMoment - 1));
+    }
+    if (momentsNextBtn) {
+      momentsNextBtn.addEventListener('click', () => goToMoment(activeMoment + 1));
+    }
+    momentDots.forEach((dot, idx) => {
+      dot.addEventListener('click', () => goToMoment(idx));
+    });
+    momentCards.forEach((card, idx) => {
+      card.addEventListener('click', () => {
+        if (idx !== activeMoment) goToMoment(idx);
+      });
+    });
+
+    // Touch swipe support on mobile
+    let touchStartX = 0;
+    momentsSection.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    momentsSection.addEventListener('touchend', (e) => {
+      if (e.changedTouches && e.changedTouches[0]) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 40) {
+          goToMoment(dx < 0 ? activeMoment + 1 : activeMoment - 1);
+        }
+      }
+    }, { passive: true });
+
+    // Start rotating automatically when scrolled into view
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            if (!firstTriggerDone) {
+              firstTriggerDone = true;
+              setTimeout(() => {
+                if (autoPlayTimer) return;
+                applyMomentState(activeMoment + 1);
+                startAutoPlay();
+              }, 900);
+            } else {
+              startAutoPlay();
+            }
+          } else {
+            stopAutoPlay();
+          }
+        });
+      }, { threshold: 0.25 });
+      observer.observe(momentsSection);
+    } else {
+      startAutoPlay();
+    }
+  }
+
+  // --- Automatic Cinematic Smooth Scrolling ---
+  const reducedMotionQuery = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+  const AUTO_SCROLL_SPEED_PX_PER_SEC = 48;
+  const AUTO_SCROLL_EASE_IN_MS = 1600;
+  const AUTO_SCROLL_EASE_OUT_PX = 200;
+
+  let autoScrollRafId = null;
+  let autoScrollDelayTimer = null;
+  let isAutoScrolling = false;
+  let userInteracted = false;
+  let scrollListenersArmed = false;
+  let virtualScrollY = 0;
+  let lastProgrammaticY = 0;
+  let autoScrollStartTime = 0;
+  let lastFrameTime = 0;
+
+  function prefersReducedMotion() {
+    return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
+  function getMaxScrollY() {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+
+  function pauseAutoScroll() {
+    userInteracted = true;
+    isAutoScrolling = false;
+    if (autoScrollDelayTimer) {
+      clearTimeout(autoScrollDelayTimer);
+      autoScrollDelayTimer = null;
+    }
+    if (autoScrollRafId !== null) {
+      cancelAnimationFrame(autoScrollRafId);
+      autoScrollRafId = null;
+    }
+  }
+
+  function onUserPointerOrTouch() {
+    pauseAutoScroll();
+  }
+
+  function onUserKeyDown(e) {
+    if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'PageDown' ||
+      e.key === 'PageUp' ||
+      e.key === 'Home' ||
+      e.key === 'End' ||
+      e.key === ' ' ||
+      e.key === 'Spacebar' ||
+      e.key === 'Tab'
+    ) {
+      pauseAutoScroll();
+    }
+  }
+
+  function onWindowScroll() {
+    if (!isAutoScrolling) return;
+    if (Math.abs(window.scrollY - lastProgrammaticY) > 10) {
+      pauseAutoScroll();
+    }
+  }
+
+  function armInteractionListeners() {
+    if (scrollListenersArmed) return;
+    scrollListenersArmed = true;
+    window.addEventListener('wheel', onUserPointerOrTouch, { passive: true, capture: true });
+    window.addEventListener('touchstart', onUserPointerOrTouch, { passive: true, capture: true });
+    window.addEventListener('touchmove', onUserPointerOrTouch, { passive: true, capture: true });
+    window.addEventListener('pointerdown', onUserPointerOrTouch, { passive: true, capture: true });
+    window.addEventListener('keydown', onUserKeyDown, { passive: true, capture: true });
+    window.addEventListener('scroll', onWindowScroll, { passive: true });
+  }
+
+  function stepAutoScroll(now) {
+    if (!isAutoScrolling || userInteracted || prefersReducedMotion()) {
+      pauseAutoScroll();
+      return;
+    }
+
+    if (document.hidden) {
+      lastFrameTime = now;
+      autoScrollRafId = requestAnimationFrame(stepAutoScroll);
+      return;
+    }
+
+    const dt = lastFrameTime ? Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000)) : 0;
+    lastFrameTime = now;
+
+    const maxScroll = getMaxScrollY();
+    if (maxScroll <= 0 || virtualScrollY >= maxScroll - 0.5) {
+      if (maxScroll > 0) {
+        window.scrollTo({ top: maxScroll, behavior: 'instant' });
+      }
+      isAutoScrolling = false;
+      autoScrollRafId = null;
+      return;
+    }
+
+    const elapsed = now - autoScrollStartTime;
+    const easeInProgress = Math.min(1, elapsed / AUTO_SCROLL_EASE_IN_MS);
+    const easeInFactor = easeInProgress * easeInProgress * (3 - 2 * easeInProgress);
+
+    const remaining = maxScroll - virtualScrollY;
+    const easeOutFactor = remaining < AUTO_SCROLL_EASE_OUT_PX
+      ? Math.max(0.32, remaining / AUTO_SCROLL_EASE_OUT_PX)
+      : 1;
+
+    const deltaY = AUTO_SCROLL_SPEED_PX_PER_SEC * easeInFactor * easeOutFactor * dt;
+    virtualScrollY = Math.min(maxScroll, virtualScrollY + deltaY);
+    lastProgrammaticY = virtualScrollY;
+
+    window.scrollTo({ top: virtualScrollY, behavior: 'instant' });
+
+    if (virtualScrollY >= maxScroll - 0.5) {
+      isAutoScrolling = false;
+      autoScrollRafId = null;
+      return;
+    }
+
+    autoScrollRafId = requestAnimationFrame(stepAutoScroll);
+  }
+
+  function startAutoScroll() {
+    if (userInteracted || prefersReducedMotion()) return;
+    if (envelopeEl && envelopeEl.style.display !== 'none') return;
+    const maxScroll = getMaxScrollY();
+    if (maxScroll <= 0 || window.scrollY >= maxScroll - 1) return;
+
+    isAutoScrolling = true;
+    virtualScrollY = window.scrollY;
+    lastProgrammaticY = virtualScrollY;
+    autoScrollStartTime = performance.now();
+    lastFrameTime = autoScrollStartTime;
+    autoScrollRafId = requestAnimationFrame(stepAutoScroll);
+  }
+
+  function armAndScheduleAutoScroll(delayMs) {
+    if (prefersReducedMotion()) return;
+    armInteractionListeners();
+    if (autoScrollDelayTimer) clearTimeout(autoScrollDelayTimer);
+    autoScrollDelayTimer = setTimeout(() => {
+      autoScrollDelayTimer = null;
+      startAutoScroll();
+    }, delayMs);
+  }
+
+  if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'function') {
+    reducedMotionQuery.addEventListener('change', function (e) {
+      if (e.matches) pauseAutoScroll();
+    });
+  }
+
+  if (new URLSearchParams(window.location.search).get('open') === '1') {
+    armAndScheduleAutoScroll(1200);
+  }
+
+  // --- Background YouTube Music (https://youtu.be/il7oBI7lpNU) ---
+  const YT_VIDEO_ID = 'il7oBI7lpNU';
+  const YT_START_SECONDS = 75; // 1:15
+  const musicToggleBtn = document.getElementById('music-toggle-btn');
+  const musicDiscIcon = document.getElementById('music-disc-icon');
+  const musicTitleLabel = document.getElementById('music-title-label');
+  const musicStatusBars = document.getElementById('music-status-bars');
+
+  let ytPlayer = null;
+  let ytReady = false;
+  let wantMusicPlaying = false;
+  let isMusicPlaying = false;
+  let hasSeekedInitialStart = false;
+  let fetchedTrackTitle = '';
+
+  function formatTrackTitle(rawTitle) {
+    if (!rawTitle) return 'Aaro Nee';
+    const primary = rawTitle.split('|')[0].replace(/\(.*?\)/g, '').trim();
+    return primary || rawTitle;
+  }
+
+  function updateMusicPillUI(playing) {
+    isMusicPlaying = playing;
+    if (!musicToggleBtn) return;
+    if (musicDiscIcon) {
+      musicDiscIcon.classList.toggle('music-disc-spinning', playing);
+    }
+    if (musicStatusBars) {
+      musicStatusBars.style.opacity = playing ? '1' : '0.35';
+    }
+    if (musicTitleLabel) {
+      const baseTitle = formatTrackTitle(fetchedTrackTitle);
+      musicTitleLabel.textContent = playing ? baseTitle + ' ♪' : 'Play ' + baseTitle + ' ♪';
+    }
+  }
+
+  function showMusicPill() {
+    if (!musicToggleBtn) return;
+    musicToggleBtn.classList.remove('hidden');
+    musicToggleBtn.classList.add('flex');
+  }
+
+  function fetchTrackTitle() {
+    fetch('https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=' + YT_VIDEO_ID + '&format=json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.title) {
+          fetchedTrackTitle = data.title;
+          updateMusicPillUI(isMusicPlaying);
+        }
+      })
+      .catch(() => {});
+  }
+
+  function initYouTubePlayer() {
+    if (ytPlayer || !document.getElementById('yt-music-player')) return;
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new window.YT.Player('yt-music-player', {
+        height: '2',
+        width: '2',
+        videoId: YT_VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          loop: 1,
+          playlist: YT_VIDEO_ID,
+          start: YT_START_SECONDS,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0
+        },
+        events: {
+          onReady: function (event) {
+            ytReady = true;
+            try {
+              const data = event.target.getVideoData();
+              if (data && data.title && !fetchedTrackTitle) {
+                fetchedTrackTitle = data.title;
+              }
+            } catch (_) {}
+            if (wantMusicPlaying) {
+              try {
+                event.target.unMute();
+                event.target.setVolume(80);
+                if (!hasSeekedInitialStart) {
+                  hasSeekedInitialStart = true;
+                  event.target.seekTo(YT_START_SECONDS, true);
+                }
+                event.target.playVideo();
+              } catch (_) {}
+            } else {
+              updateMusicPillUI(false);
+            }
+          },
+          onStateChange: function (event) {
+            if (!window.YT || !window.YT.PlayerState) return;
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              if (!hasSeekedInitialStart) {
+                hasSeekedInitialStart = true;
+                try {
+                  if (event.target.getCurrentTime() < YT_START_SECONDS - 2) {
+                    event.target.seekTo(YT_START_SECONDS, true);
+                  }
+                } catch (_) {}
+              }
+              try {
+                const data = event.target.getVideoData();
+                if (data && data.title && !fetchedTrackTitle) {
+                  fetchedTrackTitle = data.title;
+                }
+              } catch (_) {}
+              updateMusicPillUI(true);
+            } else if (event.data === window.YT.PlayerState.PAUSED) {
+              updateMusicPillUI(false);
+            } else if (event.data === window.YT.PlayerState.ENDED) {
+              if (wantMusicPlaying) {
+                event.target.seekTo(YT_START_SECONDS, true);
+                event.target.playVideo();
+              }
+            }
+          },
+          onError: function () {
+            updateMusicPillUI(false);
+          }
+        }
+      });
+    };
+
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      document.head.appendChild(tag);
+    }
+  }
+
+  function startBackgroundMusic() {
+    wantMusicPlaying = true;
+    showMusicPill();
+    if (ytReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+      try {
+        ytPlayer.unMute();
+        ytPlayer.setVolume(80);
+        if (!hasSeekedInitialStart) {
+          hasSeekedInitialStart = true;
+          ytPlayer.seekTo(YT_START_SECONDS, true);
+        }
+        ytPlayer.playVideo();
+      } catch (_) {}
+    }
+  }
+
+  function toggleBackgroundMusic() {
+    if (!ytReady || !ytPlayer) {
+      wantMusicPlaying = !wantMusicPlaying;
+      updateMusicPillUI(wantMusicPlaying);
+      return;
+    }
+    if (isMusicPlaying) {
+      wantMusicPlaying = false;
+      try {
+        ytPlayer.pauseVideo();
+      } catch (_) {}
+      updateMusicPillUI(false);
+    } else {
+      wantMusicPlaying = true;
+      try {
+        ytPlayer.unMute();
+        ytPlayer.setVolume(80);
+        ytPlayer.playVideo();
+      } catch (_) {}
+    }
+  }
+
+  if (musicToggleBtn) {
+    musicToggleBtn.addEventListener('click', toggleBackgroundMusic);
+  }
+
+  fetchTrackTitle();
+  initYouTubePlayer();
+
+  if (new URLSearchParams(window.location.search).get('open') === '1') {
+    showMusicPill();
+    updateMusicPillUI(false);
+    wantMusicPlaying = true;
+    // Unlock audio on first user interaction if browser blocks unmuted autoplay on direct ?open=1 load
+    const unlockOnce = function () {
+      if (wantMusicPlaying && !isMusicPlaying && ytReady && ytPlayer) {
+        try {
+          ytPlayer.unMute();
+          ytPlayer.setVolume(80);
+          ytPlayer.playVideo();
+        } catch (_) {}
+      }
+      window.removeEventListener('pointerdown', unlockOnce, true);
+      window.removeEventListener('touchstart', unlockOnce, true);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true, capture: true });
+    window.addEventListener('touchstart', unlockOnce, { passive: true, capture: true });
+  }
+})();
