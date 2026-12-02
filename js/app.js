@@ -340,13 +340,15 @@
     wishesModal.classList.remove('flex');
   }
 
-  aiWishBtn.addEventListener('click', openWishesModal);
-  wishesCloseX.addEventListener('click', closeWishesModal);
-  wishesCloseBtn.addEventListener('click', closeWishesModal);
-  wishesRegenBtn.addEventListener('click', function () {
-    currentWishBatch = (currentWishBatch + 1) % WISH_BATCHES.length;
-    renderSuggestedWishes();
-  });
+  if (aiWishBtn) aiWishBtn.addEventListener('click', openWishesModal);
+  if (wishesCloseX) wishesCloseX.addEventListener('click', closeWishesModal);
+  if (wishesCloseBtn) wishesCloseBtn.addEventListener('click', closeWishesModal);
+  if (wishesRegenBtn) {
+    wishesRegenBtn.addEventListener('click', function () {
+      currentWishBatch = (currentWishBatch + 1) % WISH_BATCHES.length;
+      renderSuggestedWishes();
+    });
+  }
   if (wishesModal) {
     wishesModal.addEventListener('click', function (e) {
       if (e.target === wishesModal) closeWishesModal();
