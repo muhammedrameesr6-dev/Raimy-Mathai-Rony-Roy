@@ -168,15 +168,15 @@
       const icsLines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Raimy & Rony Wedding//EN',
+        'PRODID:-//Rony & Raimy Wedding//EN',
         'BEGIN:VEVENT',
-        'UID:raimy-rony-wedding-20270125@chungdoi-clone',
+        'UID:rony-raimy-wedding-20270125@chungdoi-clone',
         'DTSTAMP:20261201T100000Z',
         'DTSTART:20270125T053000Z',
         'DTEND:20270125T083000Z',
-        'SUMMARY:Wedding of Raimy Mathai & Rony Roy',
+        'SUMMARY:Wedding of Rony Roy & Raimy Mathai',
         'LOCATION:Old Syrian Church, Chengannur, Kerala',
-        'DESCRIPTION:Wedding of Raimy Mathai & Rony Roy at 11:00 AM at Old Syrian Church\\, Chengannur\\, solemnized by H.G. Abraham Mar Epiphanios Metropolitan. Reception at St. Ignatius Cathedral Church Auditorium\\, New Street\\, Chengannur (12:45 PM onwards).',
+        'DESCRIPTION:Wedding of Rony Roy & Raimy Mathai at 11:00 AM at Old Syrian Church\\, Chengannur\\, solemnized by H.G. Abraham Mar Epiphanios Metropolitan. Reception at St. Ignatius Cathedral Church Auditorium\\, New Street\\, Chengannur (12:45 PM onwards).',
         'END:VEVENT',
         'END:VCALENDAR'
       ].join('\r\n');
@@ -185,7 +185,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'raimy-rony-wedding.ics';
+      a.download = 'rony-raimy-wedding.ics';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -347,9 +347,11 @@
     currentWishBatch = (currentWishBatch + 1) % WISH_BATCHES.length;
     renderSuggestedWishes();
   });
-  wishesModal.addEventListener('click', function (e) {
-    if (e.target === wishesModal) closeWishesModal();
-  });
+  if (wishesModal) {
+    wishesModal.addEventListener('click', function (e) {
+      if (e.target === wishesModal) closeWishesModal();
+    });
+  }
 
   // --- Live Wedding Countdown (Jan 25, 2027 11:00 AM IST) ---
   const cdDaysEl = document.getElementById('cd-days');
